@@ -1,0 +1,175 @@
+# ==============================================================================
+# SoVaEye Splunk CIM Compatibility Technology Add-on (TA_SoVaEye_CIM v1.0.0)
+# SPL Validation Searches — Stage 8O-C Phase E2-2
+# ==============================================================================
+#
+# IMPORTANT VERIFICATION NOTICE:
+# - These searches are provided for operator execution in a real Splunk
+#   Enterprise / Splunk Cloud lab environment with Splunk_SA_CIM (CIM 5.x) and
+#   TA_SoVaEye_CIM installed.
+# - Live Splunk runtime execution and live CIM Data Model Acceleration have NOT
+#   been executed inside the SoVaEye build container (status: NOT VERIFIED).
+# - Replace `index=<sovaeye_index>` with the actual Splunk index receiving your
+#   SoVaEye HEC events.
+#
+# Distinction of validation stages:
+#   1. Extraction    -> KV_MODE = json extracts canonical + `cim.*` fields from `_raw`
+#   2. Normalization -> props.conf `FIELDALIAS-* ASNEW` + `EVAL-vendor_product`
+#   3. Tagging       -> eventtypes.conf + tags.conf apply `tag=alert` ONLY to
+#                       CIM-enriched finding.created / finding.severity_changed
+#   4. Membership    -> `| datamodel Alerts Alerts search` returns tagged events
+#   5. Acceleration  -> `| tstats ... from datamodel=Alerts.Alerts` (requires
+#                       Splunk admin to enable Alerts data model acceleration and
+#                       include `<sovaeye_index>` in the CIM Alerts index macro)
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# 9.1 Event Inventory Validation (Extraction Stage)
+# ------------------------------------------------------------------------------
+# Expected Result:
+# - Lists all ingested SoVaEye sourcetypes and canonical `event_type` values
+#   with `cim.profile` (null/absent for canonical_only, "cim_5x_v1" for opt-in)
+#   and `cim.dataset` ("alerts" ONLY on cim_5x_v1 finding events; absent on all
+#   CUSTOM_ONLY event types and canonical_only findings).
+
+index=<sovaeye_index> sourcetype="sovaeye:security:*"
+| eval cim_profile=coalesce('cim.profile', "canonical_only")
+| eval cim_dataset=coalesce('cim.dataset', "none")
+| stats count earliest(_time) AS first_seen latest(_time) AS last_seen
+    by sourcetype event_type cim_profile cim_dataset
+| sort sourcetype event_type cim_profile
+
+
+# ------------------------------------------------------------------------------
+# 9.2 CIM Field Extraction & Alias Validation (Normalization Stage)
+# ------------------------------------------------------------------------------
+# Expected Result:
+# - For `cim.profile="cim_5x_v1"` finding events:
+#     * `signature` == `cim.fields.signature` == canonical `title`
+#     * `signature_id` == `cim.fields.signature_id` == canonical `rule_id` (absent if rule_id absent; never a 64-hex fingerprint)
+#     * `severity` == `cim.fields.severity` (one of critical/high/medium/low/informational)
+#     * `description` == `cim.fields.description` (absent if canonical description absent)
+#     * `vendor` == "SoVaEye", `product` == "SoVaEye", `vendor_product` == "SoVaEye"
+#     * `cim_category` == `cim.fields.category` (approved token), while canonical `category` remains preserved untouched
+#     * `src`, `dest`, `user`, `app`, `cve`, `change_type` are NULL (never fabricated)
+# - For `canonical_only` finding events:
+#     * `signature`, `signature_id`, `vendor`, `vendor_product`, `cim_category` are NULL
+#     * Canonical fields (`title`, `rule_id`, `severity`, `category`, `product`) remain intact
+
+index=<sovaeye_index> sourcetype="sovaeye:security:finding" event_type IN ("finding.created", "finding.severity_changed")
+| eval cim_profile=coalesce('cim.profile', "canonical_only")
+| table _time event_id event_type cim_profile
+    title signature
+    rule_id signature_id
+    severity
+    category cim_category
+    vendor product vendor_product
+    description
+    src dest user app cve change_type
+| head 50
+
+
+# ------------------------------------------------------------------------------
+# 9.3 Severity Vocabulary Validation (Normalization Stage)
+# ------------------------------------------------------------------------------
+# Expected Result:
+# - Zero rows where `invalid_severity="true"` for CIM-enriched findings.
+# - All `cim.fields.severity` and root `severity` values strictly belong to the
+#   approved CIM 5.x Alerts vocabulary: critical, high, medium, low, informational.
+
+index=<sovaeye_index> sourcetype="sovaeye:security:finding" "cim.profile"="cim_5x_v1" "cim.dataset"="alerts"
+| eval valid_cim_severity=if(in(severity, "critical", "high", "medium", "low", "informational") AND severity=='cim.fields.severity', "true", "false")
+| stats count by event_type severity valid_cim_severity
+| sort event_type severity
+
+
+# ------------------------------------------------------------------------------
+# 9.4 Alerts Dataset Event Type & Tag Validation (Tagging Stage)
+# ------------------------------------------------------------------------------
+# Expected Result:
+# - ONLY `finding.created` and `finding.severity_changed` with
+#   `"cim.profile"="cim_5x_v1"` AND `"cim.dataset"="alerts"` receive:
+#     * `eventtype="sovaeye_security_finding_created_alert"` or
+#       `eventtype="sovaeye_security_finding_severity_changed_alert"`
+#     * `tag="alert"`
+# - Neither `change`, `vulnerability`, nor `inventory` tags appear on SoVaEye events.
+
+index=<sovaeye_index> (eventtype=sovaeye_security_finding_created_alert OR eventtype=sovaeye_security_finding_severity_changed_alert)
+| stats count values(eventtype) AS matched_eventtypes values(tag) AS matched_tags
+    by sourcetype event_type "cim.profile" "cim.dataset"
+
+
+# ------------------------------------------------------------------------------
+# 9.5 CIM Alerts Data Model Membership & Acceleration Validation
+# ------------------------------------------------------------------------------
+# (A) Non-accelerated Search-Time Membership Check (Membership Stage):
+#     Tests whether Splunk_SA_CIM's Alerts Data Model recognizes TA_SoVaEye_CIM
+#     tagged events at search time without requiring DMA to be enabled.
+# Expected Result:
+# - Returns ONLY SoVaEye `finding.created` and `finding.severity_changed` events
+#   with `cim.profile="cim_5x_v1"` and populated `Alerts.signature`,
+#   `Alerts.signature_id`, `Alerts.severity`, `Alerts.vendor_product`,
+#   `Alerts.description`.
+# - Prerequisite: `Splunk_SA_CIM` installed and the CIM Alerts index constraint
+#   macro (`cim_Alerts_indexes`) includes `<sovaeye_index>`.
+
+| datamodel Alerts Alerts search
+| search sourcetype="sovaeye:security:finding"
+| table _time Alerts.signature Alerts.signature_id Alerts.severity Alerts.vendor_product Alerts.description Alerts.tag event_type
+| head 50
+
+# (B) Accelerated Data Model Check via `| tstats` (Acceleration Stage):
+#     Tests whether accelerated Alerts summaries include SoVaEye events.
+# Expected Result:
+# - Returns non-zero counts grouped by `Alerts.severity` and `Alerts.signature_id`
+#   ONLY AFTER a Splunk administrator enables Data Model Acceleration (DMA) for
+#   the Alerts data model and waits for the summary range to build.
+# - If DMA is disabled, `summariesonly=true` returns 0 rows even when search-time
+#   membership in 9.5(A) succeeds.
+
+| tstats summariesonly=true count from datamodel=Alerts.Alerts
+    where nodename="Alerts" Alerts.vendor_product="SoVaEye"
+    by Alerts.severity Alerts.signature_id Alerts.signature _time span=1h
+| sort - _time
+
+
+# ------------------------------------------------------------------------------
+# 9.6 Negative Validation — Confirm CUSTOM_ONLY & canonical_only Exclusion
+# ------------------------------------------------------------------------------
+# (A) Confirm ZERO CUSTOM_ONLY operational/healthcheck events ever receive
+#     SoVaEye Alerts eventtypes, `tag=alert`, or `cim.*` fields:
+# Expected Result:
+# - `count` MUST be `0` (zero rows returned).
+
+index=<sovaeye_index>
+  (sourcetype="sovaeye:security:assessment"
+   OR sourcetype="sovaeye:security:infrastructure"
+   OR sourcetype="sovaeye:security:delivery"
+   OR sourcetype="sovaeye:security:healthcheck")
+  (tag=alert OR tag=change OR tag=vulnerability OR tag=inventory
+   OR eventtype=sovaeye_security_finding_created_alert
+   OR eventtype=sovaeye_security_finding_severity_changed_alert
+   OR isnotnull('cim.dataset'))
+| stats count by sourcetype event_type eventtype tag
+
+# (B) Confirm ZERO `canonical_only` finding events (without `cim.profile="cim_5x_v1"`)
+#     ever match the Alerts event types or receive `tag=alert`:
+# Expected Result:
+# - `count` MUST be `0` (zero rows returned).
+
+index=<sovaeye_index> sourcetype="sovaeye:security:finding" NOT "cim.profile"="cim_5x_v1"
+  (tag=alert
+   OR eventtype=sovaeye_security_finding_created_alert
+   OR eventtype=sovaeye_security_finding_severity_changed_alert
+   OR isnotnull(signature)
+   OR isnotnull(vendor_product))
+| stats count by sourcetype event_type eventtype tag
+
+# (C) Confirm ZERO CUSTOM_ONLY events appear inside the CIM Alerts Data Model:
+# Expected Result:
+# - `count` MUST be `0` (zero rows returned).
+
+| datamodel Alerts Alerts search
+| search sourcetype IN ("sovaeye:security:assessment", "sovaeye:security:infrastructure", "sovaeye:security:delivery", "sovaeye:security:healthcheck")
+| stats count by sourcetype event_type

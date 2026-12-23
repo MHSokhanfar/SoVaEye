@@ -1,0 +1,36 @@
+# SoVaEye v1.0.1 — Operational Acceptance & Fault Handling Report
+
+**Status:** **`PASS`** *(All 14 operational scenarios verified via automated fault-injection suites and live Debian 12 process/Nginx tests; single-node architectural boundary applies.)*
+
+---
+
+## 1. Operational Fault & Recovery Matrix (All 14 Scenarios)
+
+| # | Scenario | Detection Mechanism | Health-State Transition | Alert Behavior | Audit Evidence | Recovery Mechanism | Operator Guidance |
+|---|---|---|---|---|---|---|---|
+| 1 | **Normal startup & graceful shutdown (`SIGTERM`)** | Lifecycle hooks, `/api/health`, `/api/ready` | `starting` → `healthy` → `shutting_down` | Informational lifecycle telemetry; no error alert | Startup/shutdown events recorded | Clean WAL checkpoint, active schedulers drained (`69 ms` measured) | Wait for exit code `0` before replacing binaries or snapshotting DB |
+| 2 | **Abrupt service interruption (`SIGKILL` / power loss)** | Process exit / external monitor probe failure | `healthy` → unreachable → `healthy` on restart | Critical availability alert from external probe | Prior committed audit rows preserved; hash-chain `valid: true` | SQLite WAL automatic crash recovery (`31 ms` measured restart) | Verify `/api/ready` returns `200` and run Audit Integrity verify after crash |
+| 3 | **Database lock contention (`SQLITE_BUSY`)** | SQLite busy-timeout + query latency telemetry (`stage9h`, `stage9i`) | `healthy` → `degraded` if saturation threshold crossed | Warning alert on repeated lock retries/latency breach | Failed/retried write metadata logged | `PRAGMA busy_timeout` + exponential retry backoff + WAL concurrency | Reduce concurrent heavy export/backup overlap; keep single-node write concurrency within baseline |
+| 4 | **Disk-space pressure on data/backup volume** | Self-Health storage check & pre-backup free-space guard (`stage9j`) | `healthy` → `degraded` → `critical` when below threshold | Warning/Critical storage capacity alert | Health check run persisted in `health_check_runs` | Blocks unsafe backup expansion; prunes expired backups per retention policy | Expand volume or offload verified backups to S3; never manually delete active `-wal`/`-shm` files |
+| 5 | **Backup creation failure** | `BackupService` error capture + manifest checksum check (`stage9b`) | `healthy` → `degraded` (backup subsystem) | Warning/Critical backup failure alert | `backup.failed` audit entry with sanitized reason | Partial temp files cleaned up; live SQLite DB untouched | Inspect disk permissions (`0700`/`0600`), free space, and retry manual backup |
+| 6 | **Restore failure (corrupt archive or missing confirmation)** | Preflight SHA-256 + SQLite integrity check + `CONFIRM_RESTORE` guard | Live state unchanged (`healthy`) | Warning alert on aborted restore attempt | `restore.rejected` / `restore.failed` audit entry | Fail-closed before swapping live DB; rollback safeguard preserves original DB | Verify archive SHA-256 and preflight report before re-attempting with `CONFIRM_RESTORE` |
+| 7 | **SecretVault key unavailable or invalid** | Startup config validator + `buildPilotReadinessSnapshot` (`stage10d`) | Production: fail-closed startup; Dev: `degraded` (`LIVE-VAULT-UNCONFIGURED`) | Critical configuration finding | SecretVault initialization failure logged (zero secret material) | Operator provides valid 64-hex `SOVAEYE_PROVIDER_SECRET_KEY` and restarts | Store key in root-owned `0640` env file or KMS-injected runtime secret; never commit to git |
+| 8 | **Webhook delivery failure (5xx / connection refused)** | `DeliveryQueueRepository` attempt status & circuit breaker (`stage9h`) | `healthy` → `degraded` on sustained dead-letter growth | Warning alert on retry exhaustion / dead-letter entries | Delivery failure & dead-letter transition recorded | Exponential backoff retries + dead-letter quarantine for manual replay | Verify downstream receiver TLS/firewall rules; replay dead-letter queue once target recovers |
+| 9 | **External integration timeout / unreachable vendor** | `safeHttpClient` AbortController timeout + per-adapter circuit breaker | Subsystem `degraded`; core IAM/UI remains `healthy` | Warning alert with sanitized target status | Adapter test/poll failure logged without credentials | Circuit breaker opens to prevent thread/event-loop starvation, auto half-opens | Confirm network ACLs and read-only vendor API health; adjust poll interval if needed |
+| 10 | **Queue backlog saturation** | Queue depth & lag monitor (`stage9i`, `stage9j`) | `healthy` → `degraded` when backlog exceeds watermark | Warning/Critical queue lag alert | Diagnostic run & threshold breach captured | Backpressure throttling + bounded batch claim (`claimNextDeliveries`) | Identify stalled downstream webhook endpoint; pause failing target to drain healthy deliveries |
+| 11 | **Background worker stall / restart** | Worker heartbeat monitor & Self-Health check (`stage9c`, `stage9j`) | `healthy` → `degraded` on stale heartbeat | Warning alert on missed worker heartbeat | Heartbeat recovery & restart logged | Supervised scheduler recovery or controlled service restart | Run Self-Health check in Administration → Self-Health; inspect `journalctl -u sovaeye` |
+| 12 | **Audit log hash-chain integrity failure (tamper detection)** | `AuditLogService.verifyIntegrity()` SHA-256 chain check (`stage9k`, `stage10c`) | `healthy` → `critical` (security integrity violation) | High/Critical security integrity alert | Tamper position and mismatched hash index reported | Halt normal trust assumptions; preserve forensic copy; restore from verified pre-tamper backup | Escalate immediately to SOC/IR; never overwrite DB before capturing forensic snapshot |
+| 13 | **Invalid or expired admin session** | `IamService.authenticateToken` + session expiry/revocation check | Core health unchanged (`healthy`) | Security telemetry on repeated invalid tokens | `auth.invalid_session` / `401` access telemetry | Immediate HTTP `401` rejection; client redirected to sign-in | Normal expiration requires re-login; investigate spikes for token replay attempts |
+| 14 | **Unauthorized API access (RBAC denial / CSRF / Origin violation)** | `createRbacGuards` (`403`), CSRF & Origin middleware (`stage9k`, `stage10c`, `stage10d`) | Core health unchanged (`healthy`) | Security audit event logged per denial | `rbac.denied` / `csrf.rejected` audit record with actor & route | Fail-closed HTTP `401`/`403` with `Cache-Control: no-store` | Review user role assignments in Administration → Access Control if legitimate operator blocked |
+
+---
+
+## 2. Supporting Verification Runs
+
+- **Operational, Security, Backup, Reliability & Vault Test Suites:** `57/57 PASS` (`stage9k`, `stage10b`, `stage10c`, `stage10d`, `stage9h`, `stage9b`, `secretVault`, `safeHttpClient`).
+- **Performance & Self-Health Diagnostic Suites:** `14/14 PASS` (`stage9i.performance.test.ts`, `stage9j.selfHealth.test.ts`).
+- **Live Process & Nginx Fault Tests (Debian 12):**
+  - Clean `SIGTERM` shutdown: `69 ms`
+  - Unclean `SIGKILL` crash recovery: `31 ms`, post-crash login + audit integrity `valid: true`
+  - Online backup via Nginx HTTPS: `58 ms` (`0600` POSIX permissions)
+  - Restore confirmation guard (`RESTORE_CONFIRMATION_REQUIRED`) + atomic restore (`80.06 ms`, audit integrity `valid: true`).

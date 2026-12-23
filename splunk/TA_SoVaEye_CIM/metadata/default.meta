@@ -1,0 +1,18 @@
+# SoVaEye Splunk CIM Compatibility Technology Add-on — metadata/default.meta
+#
+# Exports search-time knowledge objects (props, eventtypes, tags) globally so
+# Splunk Search Head apps (including Splunk_SA_CIM) can read SoVaEye field
+# aliases and Alerts tags while keeping write access restricted to Splunk admins.
+
+[]
+access = read : [ * ], write : [ admin ]
+export = none
+
+[props]
+export = system
+
+[eventtypes]
+export = system
+
+[tags]
+export = system

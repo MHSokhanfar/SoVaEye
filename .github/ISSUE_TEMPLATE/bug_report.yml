@@ -1,0 +1,131 @@
+name: Bug Report
+description: Report a reproducible defect or unexpected behavior in SoVaEye
+title: "[Bug]: "
+labels: ["bug", "needs investigation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **SoVaEye**.
+
+        > **SECURITY & PRIVACY WARNING:**
+        > - **Do NOT report exploitable security vulnerabilities here.** Follow [SECURITY.md](../../SECURITY.md) for private responsible disclosure.
+        > - **Do NOT paste secrets, passwords, API keys, `SOVAEYE_PROVIDER_SECRET_KEY`, `SOVAEYE_BOOTSTRAP_TOKEN`, session cookies, private keys, customer data, or sensitive internal infrastructure details.** Sanitize all logs and URLs before submitting.
+
+  - type: input
+    id: version
+    attributes:
+      label: SoVaEye Version
+      description: Version or release candidate identifier (e.g., `1.0.1`, `1.0.1-rc3`, or commit SHA)
+      placeholder: "1.0.1"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating System
+      description: Linux distribution and version (or macOS/WSL2 for development)
+      placeholder: "Debian 12 (bookworm) x86_64"
+    validations:
+      required: true
+
+  - type: input
+    id: runtime
+    attributes:
+      label: Node.js Runtime Version
+      description: Output of `node -v`
+      placeholder: "v22.24.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment Method
+      options:
+        - Single-node Linux + Nginx TLS Reverse Proxy
+        - Single-node Linux + Apache Reverse Proxy
+        - Single-node Linux + systemd (direct)
+        - Local development (`npm run dev`)
+        - Clean-room release tarball (`sovaeye-*.tar.gz`)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: component
+    attributes:
+      label: Module or Feature Affected
+      description: Affected area (e.g., IAM/RBAC, Web Scanner, Findings Triage, SARIF Export, Backup/Restore, Self-Health)
+      placeholder: "Reports & SARIF Export"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity and Operational Impact
+      options:
+        - Critical (service unavailable or data loss risk)
+        - High (major workflow broken with no workaround)
+        - Medium (degraded behavior with workaround)
+        - Low (minor UI, copy, or edge-case issue)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: reproducible
+    attributes:
+      label: Is this issue consistently reproducible?
+      options:
+        - Always reproducible
+        - Intermittent
+        - Observed once
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Provide clear, numbered steps to trigger the bug
+      placeholder: |
+        1. Navigate to...
+        2. Configure...
+        3. Click...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: Describe what you expected to happen
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      description: Describe what actually happened, including HTTP status codes or error codes
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Sanitized Logs
+      description: Paste only sanitized logs or stack traces (strip all tokens, credentials, and hostnames)
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: hygiene
+    attributes:
+      label: Sanitization Confirmation
+      options:
+        - label: I confirm this report contains NO secrets, credentials, customer data, or exploitable security vulnerability disclosures.
+          required: true

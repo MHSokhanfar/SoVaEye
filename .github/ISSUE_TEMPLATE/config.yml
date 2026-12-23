@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private Disclosure)
+    url: https://github.com/mhusokhanfar/SoVaEye/security/advisories/new
+    about: Do NOT open public issues for exploitable vulnerabilities. Report privately per SECURITY.md.
+  - name: Questions, Deployment Help & Ideas (GitHub Discussions)
+    url: https://github.com/mhusokhanfar/SoVaEye/discussions
+    about: Ask questions, discuss architecture, share pilot feedback, or explore ideas before opening an issue.

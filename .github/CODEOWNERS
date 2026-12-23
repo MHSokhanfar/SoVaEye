@@ -1,0 +1,13 @@
+# SoVaEye Code Ownership
+# Author & Maintainer: Mohammad Hossein Sokhanfar (@MHSokhanfar)
+
+* @MHSokhanfar
+
+# Security-critical surfaces (IAM, cryptography, SSRF/HTTP security, CI/CD, release scripts)
+/server.ts @MHSokhanfar
+/src/iam/ @MHSokhanfar
+/src/ops/ @MHSokhanfar
+/src/security/ @MHSokhanfar
+/scripts/ @MHSokhanfar
+/.github/ @MHSokhanfar
+/SECURITY.md @MHSokhanfar

@@ -1,0 +1,22 @@
+# Prioritized Technical Debt Register
+
+Generated from direct repository-wide architecture, dependency, backend, frontend, and security inspection during Stage 10E.
+
+**Classification:** `Critical` · `High` · `Medium` · `Low` · `Improvement`
+
+---
+
+## Active & Remediated Technical Debt
+
+| ID | Priority | Area | Finding / Evidence | Current Status | Remediation / Next Step |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `TD-001` | **High** | Backend Architecture | `server.ts` is `~5,450` lines containing both middleware setup and multiple inline route groups (assessments, reports, findings, infrastructure, backups, simulation), increasing cognitive load for external contributors. | **Open (Tracked)** | Incrementally extract remaining inline route groups into dedicated Express routers (`src/routes/assessments.ts`, `src/routes/reports.ts`, `src/routes/findings.ts`) while keeping full regression suite green (`649+` tests). |
+| `TD-002` | **High** | Report Exporters Contract Mismatch | `permissionCatalog.ts` and `builtInChecks.ts` advertised `sarif` and `csv` report exports, while `POST /api/reports/export` and `/api/config/validate` only accepted `json`, `html`, `pdf`. | **Resolved (Stage 10E)** | Implemented OASIS SARIF 2.1.0, OWASP formula-safe CSV, and Markdown exporters in `src/scanners/reportExport.ts`, wired across backend routes, config validator, Self-Health, and frontend `ReportsView`/`FindingsView`. |
+| `TD-003` | **High** | Export Security Headers | `/api/reports/export`, `/api/simulation/runs/:id/export`, and `/api/audit/export` lacked explicit `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. | **Resolved (Stage 10E)** | Added `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` across all report, findings, triage, simulation, and audit export endpoints. |
+| `TD-004` | **Medium** | Frontend Silent Export Failure | `src/App.tsx` `handleExportReport` silently returned on `!resp.ok` without showing any error banner to operators. | **Resolved (Stage 10E)** | Added explicit `exportFeedback` state (`role="alert"` / `role="status"`) surfacing HTTP status and sanitized error details in `ReportsView` and `FindingsView`. |
+| `TD-005` | **Medium** | Findings Workflow Persistence | `FindingsView.tsx` allowed inspection and filtering but had no persistent triage status, assignee, or remediation notes despite `findings.update` already existing in the 83-permission RBAC catalog. | **Resolved (Stage 10E)** | Added additive SQLite Schema v18 (`finding_triage_states`), `FindingsTriageService`, RBAC-enforced `GET/PUT /api/findings/triage`, secret redaction, hash-chained audit logging, and live drawer controls. |
+| `TD-006` | **Medium** | Database Layer Size & Single-Node Scope | `src/ops/database.ts` (`~2,455` lines) bundles all v1–v18 migrations inline with connection helpers, and SQLite WAL limits deployment to a single node. | **Open (Tracked)** | Split migration files into `src/ops/migrations/` in a future refactoring PR without altering migration ordering; evaluate optional PostgreSQL abstraction on the public roadmap. |
+| `TD-007` | **Low** | Unused Dev Dependencies in `package.json` | Direct codebase grep showed `0` direct source imports for `autoprefixer` (Tailwind v4 uses `@tailwindcss/vite`) and `esbuild` (bundled via Vite/tsx). | **Open (Low Risk)** | Audit transitive requirements with `npm ls` before pruning in a dedicated lockfile maintenance PR so build reproducibility is unaffected. |
+| `TD-008` | **Low** | `npm test` Shell Glob Portability | `"test": "tsx --test \"src/**/*.test.ts\""` can vary across POSIX shells without `globstar`. | **Mitigated in CI** | GitHub Actions CI uses deterministic `find src -name '*.test.ts' \| sort`; consider adding a tiny Node test-discovery wrapper script (`scripts/run-tests.ts`) in a follow-up PR. |
+| `TD-009` | **Improvement** | Large Legacy Frontend Views | `WorkbenchView.tsx` (`1,268` lines) and `ConfigView.tsx` (`883` lines) combine form state and rendering in single files. | **Open (Tracked)** | Decompose into focused subcomponents incrementally when modifying those workspaces; avoid cosmetic rewrites without feature need. |
+| `TD-010` | **Improvement** | Historical Stage Comments in UI Code | A small number of internal source comments (e.g., `// Stage 9B state`) remain in `src/components/admin/` comments (not exposed in rendered UI). | **Open (Low)** | Clean up opportunistically during normal edits; zero user-facing exposure confirmed. |

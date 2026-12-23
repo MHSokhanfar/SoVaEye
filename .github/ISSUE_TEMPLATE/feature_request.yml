@@ -1,0 +1,72 @@
+name: Feature Request
+description: Propose a new capability, scanner, adapter, or UX improvement for SoVaEye
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for proposing an improvement to **SoVaEye**. Please review [ROADMAP.md](../../ROADMAP.md) first to see if a similar capability is already planned or in progress.
+
+        > **Reminder:** Never include proprietary customer data, credentials, or sensitive internal architecture diagrams.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What operational, security, or usability problem are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: limitation
+    attributes:
+      label: Current Limitation
+      description: How does SoVaEye behave today, and why is that insufficient?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Capability
+      description: Describe the desired backend, frontend, CLI, or integration behavior
+    validations:
+      required: true
+
+  - type: input
+    id: users
+    attributes:
+      label: Expected Users / Roles
+      description: Which personas or RBAC roles benefit (e.g., SOC Analyst, Security Manager, Administrator, Auditor)?
+      placeholder: "SOC Analysts and Security Managers"
+    validations:
+      required: true
+
+  - type: textarea
+    id: security
+    attributes:
+      label: Security Implications
+      description: Outline any RBAC permissions, outbound network/SSRF boundaries, secret storage, or audit logging considerations
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: What workarounds or alternative designs did you evaluate?
+    validations:
+      required: false
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Concrete, testable conditions that define completion
+      placeholder: |
+        - [ ] Backend endpoint validates input and enforces RBAC
+        - [ ] Frontend view exposes clear loading/empty/error states
+        - [ ] Automated unit and regression tests pass
+    validations:
+      required: true

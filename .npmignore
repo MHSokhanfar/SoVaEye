@@ -1,0 +1,37 @@
+# Development & Test Artifacts
+*.test.ts
+*.test.tsx
+src/**/*.test.ts
+src/**/*.test.tsx
+coverage/
+.playwright-cli/
+tmp/
+release/
+
+# Local Runtime State & Secrets
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.pem
+*.key
+*.p12
+*.pfx
+*.map
+*.log
+
+# IDE, OS & Workspace Platform Metadata
+.DS_Store
+.vscode/
+.idea/
+metadata.json
+
+# Internal Vendor Packaging Scratch Directories
+splunk/TA_SoVaEye_CIM/local/
+splunk/TA_SoVaEye_CIM/package/dist/
