@@ -112,17 +112,20 @@ For pilot or internal production-style hosting (`NODE_ENV=production`, 64-hex `S
 
 All screenshots are captured from a live running **SoVaEye** instance using non-sensitive local pilot data.
 
-| Sign-In & First-Run Onboarding | Main Security Posture Dashboard |
-| :---: | :---: |
-| ![SoVaEye Sign-In](docs/screenshots/01-login-and-setup.png) | ![SoVaEye Dashboard](docs/screenshots/02-main-dashboard.png) |
+### Main Security Posture Dashboard
+![SoVaEye Dashboard](docs/screenshots/02-main-dashboard.png)
 
-| Self-Health Check & Readiness | Security Posture & Hardening Summary |
+| Sign-In & First-Run Onboarding | Self-Health Check & Readiness |
 | :---: | :---: |
-| ![SoVaEye System Health](docs/screenshots/03-system-health.png) | ![SoVaEye Security Posture](docs/screenshots/04-security-posture.png) |
+| ![SoVaEye Sign-In](docs/screenshots/01-login-and-setup.png) | ![SoVaEye System Health](docs/screenshots/03-system-health.png) |
 
-| Performance & Capacity Telemetry | Consolidated Security Findings |
+| Security Posture & Hardening Summary | Performance & Capacity Telemetry |
 | :---: | :---: |
-| ![SoVaEye Performance](docs/screenshots/05-performance-capacity.png) | ![SoVaEye Findings](docs/screenshots/07-security-findings.png) |
+| ![SoVaEye Security Posture](docs/screenshots/04-security-posture.png) | ![SoVaEye Performance](docs/screenshots/05-performance-capacity.png) |
+
+| Infrastructure Assessment | Consolidated Security Findings |
+| :---: | :---: |
+| ![SoVaEye Infrastructure Assessment](docs/screenshots/06-infrastructure-assessment.png) | ![SoVaEye Findings](docs/screenshots/07-security-findings.png) |
 
 | Administration — Roles & 83 RBAC Permissions | Integrations & CLI Tooling |
 | :---: | :---: |
